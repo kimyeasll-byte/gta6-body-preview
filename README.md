@@ -4,8 +4,12 @@ Save Garage 체형 슬라이더를 3D로 미리 보는 웹페이지.
 
 **원작·제작자: [Save Garage](https://savegarage.dev) by NotHGM.** 이 저장소는 Save Garage의 3D 자료와 코드(GPL v3)를 가져와 만든 비공식 팬 도구입니다. 3D 자료는 Save Garage 서버에서 불러오며, 이 저장소에는 게임 자료가 없습니다.
 
-## 내 PC에서 보기
-`열기.bat` 더블클릭 → 브라우저가 http://127.0.0.1:8775/ 로 열림. (file:// 로 직접 열면 3D 파일을 못 불러옴)
+## 쓰는 법 (친구에게 보낼 때)
+1. 압축 파일을 받아 아무 폴더에 풀기 (GitHub에서는 Code → Download ZIP)
+2. `열기.bat` 더블클릭 → 브라우저가 http://127.0.0.1:8775/ 로 열림. 검은 창은 쓰는 동안 켜 두고, 다 쓰면 닫기
+3. Python 설치 필요 없음. Save Garage가 깔려 있으면 그 안의 Python을, 없으면 Windows 기본 PowerShell을 씀
+- `index.html`을 직접 더블클릭하면 3D 파일을 못 불러옴. 꼭 `열기.bat`으로 열기
+- "Windows의 PC 보호" 창이 뜨면 「추가 정보 → 실행」
 
 ## 웹에 올리기
 정적 파일만 올리면 됨. 서버 코드 필요 없음. GitHub Pages(저장소 Settings → Pages → main 브랜치 / root)로 바로 열 수 있음.
