@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA VI 체형 미리보기 (Save Garage 슬라이더)</title>
+<script type="importmap">{"imports": {"three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/"}}</script>
+<style>
+  :root { --bg:#14121c; --panel:#1d1a28; --line:#2e2a3d; --text:#ece9f5; --dim:#9a94ad; --accent:#ff5a8a; --guess:#e0b04a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.45 "Pretendard","Malgun Gothic",system-ui,sans-serif; }
+  #app { display:grid; grid-template-columns:380px 1fr; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line); overflow-y:auto; padding:14px 16px 30px; }
+  h1 { font-size:17px; margin:0 0 2px; }
+  .sub { color:var(--dim); font-size:12px; margin:0 0 10px; }
+  .row { display:flex; gap:6px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+  .row > label { color:var(--dim); font-size:12px; min-width:34px; }
+  select, input[type=text], button { background:#262233; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 9px; font:inherit; }
+  input[type=text] { flex:1; min-width:0; font-family:Consolas,monospace; font-size:12px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  button:hover { filter:brightness(1.15); }
+  details { border-top:1px solid var(--line); padding:8px 0 4px; }
+  summary { cursor:pointer; font-weight:700; font-size:15px; list-style:none; }
+  summary::before { content:'▸ '; color:var(--dim); }
+  details[open] summary::before { content:'▾ '; }
+  .grp { margin:12px 0 4px; font-weight:700; color:#cfc8e6; border-bottom:1px solid var(--line); padding-bottom:3px; font-size:13px; }
+  .sl { display:grid; grid-template-columns:92px 1fr 42px 22px; gap:6px; align-items:center; margin:3px 0; }
+  .sl label { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sl label .g { color:var(--guess); font-size:11px; }
+  .sl output { text-align:right; font-variant-numeric:tabular-nums; color:var(--dim); }
+  .sl.on output { color:var(--accent); font-weight:700; }
+  .sl .x { padding:0; width:22px; height:22px; border-radius:6px; color:var(--dim); }
+  .sl.na { opacity:.4; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .sl:not(.on) input[type=range] { accent-color:#6b6580; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; }
+  .tabs button { padding:4px 9px; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; max-height:330px; overflow-y:auto; padding:2px; }
+  .grid .it { position:relative; aspect-ratio:1; background:#2a2638; border:2px solid transparent; border-radius:8px; padding:0; overflow:hidden; }
+  .grid .it img { width:100%; height:100%; object-fit:contain; display:block; }
+  .grid .it.worn { border-color:var(--accent); }
+  .grid .it .n { position:absolute; left:3px; top:2px; font-size:10px; color:var(--dim); }
+  .grid .it .lbl { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; font-size:11px; color:var(--dim); z-index:-1; }
+  .grid .it { isolation:isolate; }
+  .grid.sets .it { display:grid; grid-template-columns:1fr 1fr; }
+  .grid.sets .it img { width:100%; height:100%; }
+  .worn-list { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0; }
+  .chip { display:inline-flex; gap:4px; align-items:center; background:#2a2638; border:1px solid var(--line); border-radius:14px; padding:2px 4px 2px 9px; font-size:12px; }
+  .chip button { padding:0 6px; border:0; background:none; color:var(--dim); }
+  main { position:relative; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:absolute; left:12px; top:10px; display:flex; gap:6px; flex-wrap:wrap; }
+  #status { position:absolute; left:12px; bottom:10px; color:var(--dim); font-size:12px; }
+  #compare.held { background:var(--accent); color:#fff; }
+  .note { color:var(--dim); font-size:12px; margin:6px 0; }
+  .note b { color:var(--guess); }
+  #loading { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#000a; padding:10px 16px; border-radius:10px; color:#fff; font-size:13px; pointer-events:none; }
+  ol.how { margin:6px 0; padding-left:20px; color:var(--dim); font-size:12px; }
+  ol.how b { color:var(--text); }
+  footer { color:#6f6985; font-size:11px; margin-top:18px; line-height:1.5; }
+  footer a { color:#8f88a8; }
+  @media (max-width: 760px) { #app { grid-template-columns:1fr; grid-template-rows:55vh 1fr; } main { order:-1; } aside { border-right:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>GTA VI 체형 미리보기</h1>
+    <p class="sub">Save Garage 체형 슬라이더를 3D로 미리 봐요. 게임 화면과 똑같지는 않은 근사치예요.</p>
+
+    <div class="row"><label>캐릭터</label>
+      <select id="who">
+        <optgroup label="여자 (루시아 몸)">
+          <option value="mandy">Mandy</option>
+          <option value="vicki">Vicki</option>
+          <option value="valentina">Valentina</option>
+          <option value="lucia">Lucia</option>
+        </optgroup>
+        <optgroup label="남자">
+          <option value="jason">Jason</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="row"><label>자세</label>
+      <select id="stance">
+        <option value="auto">게임 대기 자세</option>
+        <option value="bind">팔 벌린 기본 자세</option>
+      </select>
+      <label>화질</label>
+      <select id="quality">
+        <option value="web">빠르게</option>
+        <option value="hd" selected>고화질</option>
+        <option value="hdp">최고 (느림)</option>
+      </select>
+    </div>
+
+    <details open id="clothes">
+      <summary>옷</summary>
+      <div class="worn-list" id="worn"></div>
+      <div class="row"><button id="undress">모두 벗기</button><button id="underwear">속옷만</button></div>
+      <div class="tabs" id="slotTabs"></div>
+      <div class="grid" id="grid"></div>
+      <p class="note">옷을 입힌 채로 체형 슬라이더를 움직이면 옷도 같이 늘어나요. 실제 게임에서는 옷마다 따라오는 정도가 달라요.</p>
+    </details>
+
+    <details open>
+      <summary>체형</summary>
+      <div class="row">
+        <input type="text" id="code" placeholder="SGBODY1-… 체형 코드 붙여넣기" spellcheck="false">
+        <button id="useCode">적용</button>
+      </div>
+      <div class="row">
+        <button id="copyCode" class="primary">내 체형 코드 복사</button>
+        <button id="shareLink">링크 복사</button>
+        <button id="reset">모두 되돌리기</button>
+        <span id="codeMsg" class="note"></span>
+      </div>
+      <p class="note">Save Garage의 「체형 코드」를 붙여 넣으면 같은 값이 들어가요. 여기서 맞춘 코드를 복사해 앱의 「이 코드 사용」에 넣으면 그대로 적용돼요. <b>(추정)</b>은 게임 컨트롤과의 짝을 이름으로 추정한 것이에요.</p>
+      <div id="sliders"></div>
+    </details>
+
+    <details>
+      <summary>게임에 적용하는 법</summary>
+      <ol class="how">
+        <li>여기서 체형을 맞추고 <b>내 체형 코드 복사</b>를 눌러요.</li>
+        <li>PC의 Save Garage에서 세이브를 열고 <b>체형</b> → <b>이 코드 사용</b>에 붙여 넣어요.</li>
+        <li>저장해서 PS5로 보내면 게임에 들어가요. 저장 전에 세이브 백업은 꼭 해 두세요.</li>
+      </ol>
+      <p class="note"><b>링크 복사</b>는 캐릭터·옷·체형을 담은 주소를 복사해요. 친구에게 보내면 같은 모습이 열려요.</p>
+    </details>
+
+    <footer>
+      3D 모델·옷·체형 데이터: <a href="https://savegarage.dev" target="_blank" rel="noopener">Save Garage</a> (NotHGM, GNU GPL v3)의 공개 3D 자료를 불러와요.
+      머리카락·피부 렌더링과 게임 대기 자세는 Save Garage 코드를 그대로 썼어요. 이 페이지도 GPL v3예요.
+      GTA VI는 Rockstar Games의 상표이며, 이 페이지는 Rockstar Games·Take-Two와 관련이 없어요.
+    </footer>
+  </aside>
+  <main>
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <button data-view="full">전신</button>
+      <button data-view="upper">상체</button>
+      <button data-view="face">얼굴</button>
+      <button data-view="side">옆</button>
+      <button data-view="back">뒤</button>
+      <button id="solid" title="몸 모양을 보기 쉽게 한 가지 색으로 칠해요">단색</button>
+      <button id="compare" title="누르고 있는 동안 원래 몸을 보여 줘요">원래 몸 (누르고 있기)</button>
+      <button id="spin" title="천천히 돌려 봐요">돌려보기</button>
+      <button id="shot" title="지금 화면을 그림 파일로 저장해요">사진 저장</button>
+    </div>
+    <div id="loading" hidden>불러오는 중…</div>
+    <div id="status">불러오는 중…</div>
+  </main>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {MeshoptDecoder} from './vendor/meshoptimizer/meshopt_decoder_reference.js';
+import * as Hair from './vendor/savegarage/viewer-hair.js';
+import * as Look from './vendor/savegarage/viewer-look.js';
+import {STANCES, HEELS} from './vendor/savegarage/viewer-stances.js';
+
+const ASSETS = 'https://savegarage.dev/assets3d/';
+const $ = s => document.querySelector(s);
+const status = t => { $('#status').textContent = t; };
+const [SL, MODELS, CLOTHES] = await Promise.all(['./sliders.json', './models.json', './clothes.json'].map(u => fetch(u).then(r => r.json())));
+const UNDERWEAR = {lucia: ['49400ca6'], jason: []};
+const SLOT_KO = {top: '상의', bottom: '하의', feet: '신발', full: '원피스·전신', outer: '겉옷', hair: '헤어', beard: '수염', hat: '모자', pierce: '피어싱', sets: '게임 의상 세트'};
+const slotOf = key => key.split(':')[0];
+const HEEL_SET = new Set([...(HEELS.mid || []), ...(HEELS.high || [])]);
+
+// ---------- scene ----------
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1826);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xfff4ea, 0x2a2238, 0.45));
+const key = new THREE.DirectionalLight(0xfff1e2, 2.2);
+key.position.set(1.6, 3.0, 2.2); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, {left: -1.2, right: 1.2, top: 2.2, bottom: -0.2, near: 0.5, far: 8});
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xc8d4ff, 0.55); fill.position.set(-2.2, 1.6, 1.4); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xd6c6ff, 1.1); rim.position.set(-1.2, 2.4, -2.6); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 64), new THREE.MeshStandardMaterial({color: 0x2a2633, roughness: 0.95}));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.03, 50);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 0.4; controls.maxDistance = 9;
+const VIEWS = {full: [[0, 1.05, 4.4], [0, 1.0, 0]], upper: [[0, 1.4, 1.8], [0, 1.32, 0]], face: [[0.12, 1.6, 0.75], [-0.04, 1.6, 0]],
+               side: [[4.4, 1.05, 0], [0, 1.0, 0]], back: [[0, 1.05, -4.4], [0, 1.0, 0]]};
+function setView(v) {
+  const [p, t] = VIEWS[v];
+  camera.position.set(...p); controls.target.set(...t);
+  const head = v === 'face' ? model?.bones?.SKEL_Head : null;
+  if (v === 'face' && head) {                      // Jason stands taller: aim at the head itself
+    const h = head.getWorldPosition(new THREE.Vector3()); h.y += 0.07;
+    controls.target.copy(h); camera.position.set(h.x + 0.12, h.y, h.z + 0.75);
+  }
+  controls.update();
+}
+setView('full');
+const hairShared = Hair.sharedUniforms(THREE);
+const hairLod = Hair.hairLod(THREE);
+const size = new THREE.Vector2();
+function resize() { const r = canvas.parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); renderer.getDrawingBufferSize(size); hairShared.sgRes.value.copy(size); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const glbCache = new Map();
+const pending = new Map();                // path -> bytes so far
+function showLoading() {
+  const el = $('#loading');
+  el.hidden = !pending.size;
+  if (pending.size) { const mb = [...pending.values()].reduce((a, b) => a + b, 0) / 1048576; el.textContent = `불러오는 중… ${mb.toFixed(1)} MB (파일 ${pending.size}개)`; }
+}
+const loadGlb = path => {
+  if (!glbCache.has(path)) {
+    pending.set(path, 0); showLoading();
+    const p = loader.loadAsync(ASSETS + path, e => { pending.set(path, e.loaded || 0); showLoading(); });
+    p.finally(() => { pending.delete(path); showLoading(); }).catch(() => {});
+    p.catch(() => glbCache.delete(path));
+    glbCache.set(path, p);
+  }
+  return glbCache.get(path);
+};
+const freshScene = async path => { const g = await loadGlb(path); return cloneSkinned(g.scene); };
+function cloneSkinned(src) {           // a copy with its own bones (SkeletonUtils.clone, kept short)
+  const clone = src.clone(true), map = new Map();
+  const a = [], b = [];
+  src.traverse(o => a.push(o)); clone.traverse(o => b.push(o));
+  a.forEach((o, i) => map.set(o, b[i]));
+  b.forEach((o, i) => { if (o.isSkinnedMesh) { const s = a[i].skeleton; o.bind(new THREE.Skeleton(s.bones.map(x => map.get(x)), s.boneInverses), a[i].bindMatrix); } });
+  return clone;
+}
+
+// ---------- state ----------
+const state = {};                         // slider id -> amount
+const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+let who = 'mandy', quality = phone ? 'web' : 'hd', stanceMode = 'auto', solid = false, showOriginal = false;
+let model = null;                         // {who, body, root, base, bones, rest, layers}
+const worn = new Map();                   // slot -> {id, objs: [{root, part}]}
+const restCache = {};                     // body -> rest of that body's own base (the poses are over it)
+const poseCache = {};
+const getPose = (body, name) => (poseCache[body + '/' + name] ||= fetch(`${ASSETS}characters/${body}/poses/${name}.json`).then(r => r.ok ? r.json() : null).catch(() => null));
+
+function restOf(root) {
+  const rest = {}, bones = {};
+  root.traverse(o => { if (o.isBone && !bones[o.name]) { bones[o.name] = o; rest[o.name] = {t: o.position.clone(), r: o.quaternion.clone(), s: o.scale.clone()}; } });
+  return {rest, bones};
+}
+async function bodyRest(body) {
+  if (!restCache[body]) restCache[body] = loadGlb(MODELS[body].base.web).then(g => restOf(g.scene).rest);
+  return restCache[body];
+}
+const tierOf = (t, q) => t[q] || t.hd || t.web;
+
+// ---------- the body: shape (sliders) and stance ----------
+let applyToken = 0;
+async function applyAll() {
+  if (!model) return;
+  const my = ++applyToken, body = model.body, R0 = await bodyRest(body);
+  const active = [];
+  for (const s of SL) {
+    const v = state[s.id];
+    if (v === undefined || v === 0 || !s.pose || !forBody(s, body)) continue;
+    const plus = await getPose(body, s.pose + '+1'), minus = v < 0 ? await getPose(body, s.pose + '-1') : null;
+    if (my !== applyToken) return;
+    if (v > 0 && plus) active.push({pose: plus, k: v});
+    else if (v < 0 && minus) active.push({pose: minus, k: -v});
+    else if (v < 0 && plus) active.push({pose: plus, k: v});
+  }
+  const acc = {}, qI = new THREE.Quaternion(), qd = new THREE.Quaternion(), qr = new THREE.Quaternion();
+  if (!showOriginal) for (const {pose, k} of active) {
+    for (const [name, b] of Object.entries(pose.bones)) {
+      const R = R0[name];
+      if (!R || !model.bones[name]) continue;
+      const a = acc[name] ||= {t: new THREE.Vector3(), r: new THREE.Quaternion(), s: new THREE.Vector3(1, 1, 1)};
+      a.t.x += (b.t[0] - R.t.x) * k; a.t.y += (b.t[1] - R.t.y) * k; a.t.z += (b.t[2] - R.t.z) * k;
+      qr.set(...b.r); qd.copy(R.r).invert().multiply(qr);
+      const step = qI.clone().slerp(qd, Math.abs(k)); if (k < 0) step.invert();
+      a.r.multiply(step);
+      ['x', 'y', 'z'].forEach((ax, i) => { const rs = R.s[ax], ratio = rs ? b.s[i] / rs : 1; if (ratio > 0) a.s[ax] *= Math.pow(ratio, k); });
+    }
+  }
+  const st = currentStance();
+  for (const [name, bone] of Object.entries(model.bones)) {
+    const r = model.rest[name], a = acc[name], d = st?.bones?.[name];
+    bone.position.copy(r.t); bone.quaternion.copy(r.r); bone.scale.copy(r.s);
+    if (a) { bone.position.add(a.t); bone.quaternion.multiply(a.r); bone.scale.multiply(a.s); }
+    if (d?.r) bone.quaternion.multiply(qd.set(...d.r));                // posed = shaped x stance
+    if (d?.t) bone.position.add(new THREE.Vector3(...d.t));
+  }
+  if (st?.t && model.bones.SKEL_ROOT) model.bones.SKEL_ROOT.position.add(new THREE.Vector3(...st.t));
+  groundSoon();
+  saveHash();
+  status(`${$('#who').selectedOptions[0].text} · 슬라이더 ${Object.keys(state).length}개 · 옷 ${worn.size}벌` + (showOriginal ? ' · 원래 몸' : ''));
+}
+function currentStance() {
+  if (stanceMode === 'bind' || !model) return null;
+  const S = STANCES[model.body] || {};
+  const feet = worn.get('feet');
+  const heeled = feet && feet.objs.some(o => HEEL_SET.has(o.part.g) || HEEL_SET.has(o.part.d));
+  return (heeled && S.heels) || S.idle || null;
+}
+let groundTimer = 0;
+function groundSoon() { clearTimeout(groundTimer); groundTimer = setTimeout(ground, 60); }
+function ground() {                        // stand the feet (or shoes) on the floor
+  if (!model) return;
+  model.root.position.y = 0; model.root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  model.root.traverse(o => { if (o.isSkinnedMesh && !o.userData.hair) box.expandByObject(o, true); });
+  if (isFinite(box.min.y)) model.root.position.y = -box.min.y;
+}
+
+// ---------- what covers what (the game's layer masks) ----------
+function maskOf(layer, except) {
+  let m = 0n;
+  for (const w of worn.values()) for (const o of w.objs) {
+    if (o === except) continue;
+    for (const [l, hex] of o.part.h || []) if (l === layer) m |= BigInt('0x' + hex);
+  }
+  return m;
+}
+function hideCovered(mesh, layer, mask) {
+  const g = mesh.geometry, c = g.getAttribute('color_1');
+  if (!c || !layer) return;
+  if (!g.userData.fullIndex) g.userData.fullIndex = g.index ? g.index.array.slice() : Uint32Array.from({length: g.getAttribute('position').count}, (_, i) => i);
+  const full = g.userData.fullIndex;
+  if (!mask) { g.setIndex(new THREE.BufferAttribute(full, 1)); return; }
+  const hid = new Uint8Array(c.count);
+  for (let i = 0; i < c.count; i++) { const r = Math.round(c.getX(i) * 255); hid[i] = r > 0 && ((mask >> BigInt(r - 1)) & 1n) ? 1 : 0; }
+  const keep = [];
+  for (let t = 0; t < full.length; t += 3) if (!(hid[full[t]] && hid[full[t + 1]] && hid[full[t + 2]])) keep.push(full[t], full[t + 1], full[t + 2]);
+  g.setIndex(new THREE.BufferAttribute(full.constructor.from(keep), 1));
+}
+function updateHides() {
+  if (!model) return;
+  model.base.traverse(o => { if (o.isMesh) { const l = model.layers[o.name.slice(0, 16)]; hideCovered(o, l, maskOf(l, null)); } });
+  for (const w of worn.values()) for (const ob of w.objs) ob.root.traverse(o => { if (o.isMesh) hideCovered(o, ob.part.l, maskOf(ob.part.l, ob)); });
+}
+
+// ---------- materials ----------
+const SOLID = new THREE.MeshStandardMaterial({color: 0xd9a98c, roughness: 0.55});
+function prepare(root, {base = false} = {}) {
+  const U = Look.pieceUniforms(THREE);
+  if (base) Look.markInset(THREE, root);
+  Look.patchTree(THREE, root, U, {base});
+  root.traverse(o => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.own = o.material; o.userData.body = base; } });
+}
+function paint() {
+  if (!model) return;
+  model.base.traverse(o => { if (o.isMesh && o.userData.own) o.material = solid ? SOLID : o.userData.own; });
+  $('#solid').classList.toggle('on', solid);
+}
+// a piece's bones become the body's bones of the same name; a bone the body lacks is grafted under the body's bone of
+// its parent's name (keeping its own place there), so it follows the shape and the stance too
+function bindToBase(root, bones) {
+  const skinned = [], grafted = [];
+  root.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+  const own = new Set();
+  for (const o of skinned) for (const b of o.skeleton.bones) if (b && !bones[b.name]) own.add(b);
+  for (const b of own) {
+    let p = b.parent;
+    while (p && !bones[p.name] && own.has(p)) p = p.parent;
+    const host = p && bones[p.name];
+    if (host && b.parent && !own.has(b.parent)) { host.add(b); grafted.push(b); }   // keeps b's local transform under the matching bone
+  }
+  for (const o of skinned) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => (b && bones[b.name]) || b), o.skeleton.boneInverses), o.bindMatrix);
+  return grafted;
+}
+
+// ---------- loading ----------
+let loadToken = 0;
+async function loadCharacter() {
+  const my = ++loadToken, M = MODELS[who];
+  status('불러오는 중… (처음에는 조금 걸려요)');
+  try {
+    const hairPath = quality === 'hdp' && M.hair.hdp ? M.hair.hdp : M.hair.web;
+    const [baseScene, hairGltf] = await Promise.all([freshScene(tierOf(M.base, quality)), hairPath ? loadGlb(hairPath).catch(() => null) : null, bodyRest(M.body)]);
+    if (my !== loadToken) return;
+    if (model) { scene.remove(model.root); }
+    for (const w of worn.values()) for (const o of w.objs) o.root.removeFromParent();
+    const root = new THREE.Group();
+    root.add(baseScene);
+    const {rest, bones} = restOf(baseScene);
+    bindToBase(baseScene, bones);
+    prepare(baseScene, {base: true});
+    model = {who, body: M.body, root, base: baseScene, bones, rest, layers: M.layers};
+    scene.add(root);
+    if (hairGltf) {
+      const h = hairGltf.scene.clone(true);
+      await Hair.buildAll(THREE, h, {shared: hairShared, tier: quality === 'hdp' ? 'hdp' : quality === 'hd' ? 'hd' : 'web'});
+      h.traverse(o => { o.frustumCulled = false; o.userData.hair = true; if (o.userData?.sgHair && o.geometry?.userData?.sgLod) o.onBeforeRender = hairLod; });
+      root.add(h); root.updateMatrixWorld(true);
+      (bones.SKEL_Head || root).attach(h);           // the hair follows the head
+      model.baseHair = h;
+    }
+    root.updateMatrixWorld(true);
+    model.headInv = bones.SKEL_Head ? bones.SKEL_Head.matrixWorld.clone().invert() : new THREE.Matrix4();   // at rest
+    let keep = [...worn.entries()].map(([slot, w]) => [slot, w.id]);
+    if (!keep.length) keep = M.body === 'jason' ? CLOTHES.jason.looks[0].map(id => ['', id]) : UNDERWEAR.lucia.map(id => ['under', id]);
+    worn.clear();
+    for (const [slot, id] of keep) if (CLOTHES[M.body].garments[id]) await wear(id, {quiet: true});
+    if (who !== model?.who) return;
+    paint(); updateHides(); renderClothes(); showSliders(); await applyAll();
+  } catch (e) { console.error(e); status('불러오지 못했어요: ' + e.message); }
+}
+
+async function wear(id, {quiet = false} = {}) {
+  if (!model) return;
+  const C = CLOTHES[model.body], g = C.garments[id];
+  if (!g) return;
+  const slot = UNDERWEAR[model.body].includes(id) ? 'under' : g.s === 'pierce' ? 'pierce:' + id : g.s;
+  const clear = slot === 'full' ? ['top', 'bottom', 'full'] : slot === 'top' || slot === 'bottom' ? [slot, 'full'] : [slot];
+  for (const s of clear) takeOff(s, true);
+  const entry = {id, objs: []};
+  worn.set(slot, entry);
+  if (!quiet) { renderClothes(); status('옷 불러오는 중…'); }
+  for (const part of g.p) {
+    try {
+      const file = quality === 'web' ? part.f : quality === 'hdp' ? (part.hdp || part.hd || part.f) : (part.hd || part.f);
+      const r = part.sh ? (await loadGlb(file)).scene.clone(true) : await freshScene(file);
+      if (worn.get(slot) !== entry) return;
+      r.userData.grafted = bindToBase(r, model.bones);
+      if (part.sh) {                                   // strand hair: ribbons, carried by the head like the model's own
+        await Hair.buildAll(THREE, r, {shared: hairShared, tier: quality});
+        if (worn.get(slot) !== entry) return;
+        r.traverse(o => { o.frustumCulled = false; o.userData.hair = true; if (o.userData?.sgHair && o.geometry?.userData?.sgLod) o.onBeforeRender = hairLod; });
+        r.applyMatrix4(model.headInv);
+        (model.bones.SKEL_Head || model.root).add(r);
+        entry.objs.push({root: r, part});
+        continue;
+      }
+      prepare(r);
+      if (part.rgb) r.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.setRGB(...part.rgb.map(x => x / 255), THREE.SRGBColorSpace); });
+      model.root.add(r);
+      entry.objs.push({root: r, part});
+    } catch (e) { console.warn('garment', id, e); }
+  }
+  syncBaseHair();
+  if (!quiet) { updateHides(); renderClothes(); await applyAll(); }
+}
+// the model's own hair is hidden while another hairstyle is worn (brows and lashes stay)
+function syncBaseHair() {
+  const other = worn.has('hair');
+  model?.baseHair?.traverse(o => { if ((o.isMesh || o.isLine) && !/brow|lash/i.test(o.name)) o.visible = !other; });
+}
+function takeOff(slot, quiet = false) {
+  const w = worn.get(slot);
+  if (!w) return;
+  for (const o of w.objs) { o.root.removeFromParent(); for (const b of o.root.userData.grafted || []) b.removeFromParent(); }
+  worn.delete(slot);
+  syncBaseHair();
+  if (!quiet) { updateHides(); renderClothes(); applyAll(); }
+}
+
+// ---------- clothes panel ----------
+let tab = 'sets';
+const thumb = (body, id) => `${ASSETS}thumbs/${body}/${id}.webp`;
+function renderClothes() {
+  if (!model) return;
+  const body = model.body, C = CLOTHES[body];
+  const has = new Set(Object.values(C.garments).map(g => g.s)); has.add('sets');
+  if (!has.has(tab)) tab = 'sets';
+  $('#slotTabs').innerHTML = Object.entries(SLOT_KO).filter(([k]) => has.has(k)).map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('');
+  const names = {under: '속옷', ...SLOT_KO};
+  $('#worn').innerHTML = [...worn.entries()].map(([s, w]) => `<span class="chip" title="${C.garments[w.id]?.n || w.id}">${names[slotOf(s)] || s}<button data-off="${s}" title="벗기">×</button></span>`).join('') || '<span class="note">입은 옷 없음</span>';
+  const grid = $('#grid');
+  grid.classList.toggle('sets', tab === 'sets');
+  const wornIds = new Set([...worn.values()].map(w => w.id));
+  if (tab === 'sets') {
+    grid.innerHTML = C.looks.map((items, i) => `<button class="it" data-set="${i}" title="게임 의상 ${i + 1}">${items.filter(id => C.garments[id].t).slice(0, 4).map(id => `<img loading="lazy" src="${thumb(body, id)}" alt="" onerror="this.remove()">`).join('')}<span class="n">${i + 1}</span></button>`).join('');
+  } else {
+    const ids = Object.keys(C.garments).filter(id => C.garments[id].s === tab && !UNDERWEAR[body].includes(id));
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    grid.innerHTML = ids.map((id, i) => { const g = C.garments[id], name = g.n || `${SLOT_KO[tab]} ${i + 1}`;
+      return `<button class="it${wornIds.has(id) ? ' worn' : ''}" data-id="${id}" title="${esc(name)}"><span class="lbl">${esc(name)}</span>${g.t ? `<img loading="lazy" src="${thumb(body, id)}" alt="" onerror="this.remove()">` : ''}</button>`; }).join('');
+  }
+}
+$('#slotTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderClothes(); $('#grid').scrollTop = 0; } });
+$('#worn').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b) takeOff(b.dataset.off); });
+$('#grid').addEventListener('click', async e => {
+  const b = e.target.closest('.it'); if (!b || !model) return;
+  if (b.dataset.set) {
+    const items = CLOTHES[model.body].looks[+b.dataset.set];
+    for (const s of [...worn.keys()]) takeOff(s, true);
+    status('의상 세트 불러오는 중…');
+    for (const id of items) await wear(id, {quiet: true});
+    updateHides(); renderClothes(); await applyAll();
+  } else {
+    const id = b.dataset.id, cur = [...worn.entries()].find(([, w]) => w.id === id);
+    if (cur) takeOff(cur[0]); else await wear(id);
+  }
+});
+$('#undress').addEventListener('click', () => { for (const s of [...worn.keys()]) takeOff(s, true); updateHides(); renderClothes(); applyAll(); });
+$('#underwear').addEventListener('click', async () => { for (const s of [...worn.keys()]) takeOff(s, true); for (const id of UNDERWEAR[model.body]) await wear(id, {quiet: true}); updateHides(); renderClothes(); applyAll(); });
+
+// ---------- sliders panel ----------
+// Jason's sliders are weight and muscle only (as in Save Garage)
+const forBody = (s, body) => body !== 'jason' || /^(Muscle|Weight|Other):/.test(s.name);
+function showSliders() { const body = model?.body || 'lucia'; let grp = null; for (const el of $('#sliders').children) { if (el.classList.contains('grp')) { grp = el; grp.hidden = true; continue; } const s = SL.find(x => x.id === el.dataset.id); el.hidden = !forBody(s, body); if (!el.hidden && grp) grp.hidden = false; } }
+const fmt = a => (a > 0 ? '+' : '') + a.toFixed(1);
+const nearestIndex = (opts, v) => { let bi = 0, bd = 1e9; opts.forEach((o, i) => { const d = Math.abs(o[0] - v); if (d < bd) { bd = d; bi = i; } }); return bi; };
+function buildSliders() {
+  const host = $('#sliders'); host.innerHTML = '';
+  let grp = '';
+  for (const s of SL) {
+    if (s.group !== grp) { host.insertAdjacentHTML('beforeend', `<div class="grp">${s.group}</div>`); grp = s.group; }
+    const part = s.label.includes(':') ? s.label.split(':')[1].trim() : s.label, zero = nearestIndex(s.opts, 0);
+    const row = document.createElement('div');
+    row.className = 'sl' + (s.pose ? '' : ' na'); row.dataset.id = s.id;
+    row.innerHTML = `<label title="${s.name}${s.pose ? '' : ' (미리보기 없음)'}">${part}${s.guess ? ' <span class="g">(추정)</span>' : ''}</label>
+      <input type="range" min="0" max="${s.opts.length - 1}" step="1" value="${zero}"><output>·</output><button class="x" title="되돌리기">×</button>`;
+    const range = row.querySelector('input');
+    range.addEventListener('input', () => { state[s.id] = s.opts[+range.value][0]; sync(row, s); applyAll(); });
+    row.querySelector('.x').addEventListener('click', () => { delete state[s.id]; range.value = zero; sync(row, s); applyAll(); });
+    host.append(row);
+  }
+}
+function sync(row, s) {
+  const v = state[s.id], on = v !== undefined;
+  row.classList.toggle('on', on);
+  row.querySelector('output').textContent = on ? fmt(v) : '·';
+  row.querySelector('input').value = nearestIndex(s.opts, on ? v : 0);
+}
+const syncAll = () => SL.forEach(s => sync(document.querySelector(`.sl[data-id="${s.id}"]`), s));
+const KIT = {};
+for (const s of SL) for (const [amt, kit] of s.opts) KIT[kit.toLowerCase()] = {id: s.id, amt};
+const makeCode = () => { const k = SL.filter(s => state[s.id] !== undefined && forBody(s, model?.body)).map(s => s.opts[nearestIndex(s.opts, state[s.id])][1]); return k.length ? 'SGBODY1-' + k.join('.') : ''; };
+function readCode(t) {
+  const m = /^SGBODY1-([0-9a-f]{8}(?:\.[0-9a-f]{8})*)$/i.exec(t.trim());
+  if (!m) return null;
+  const got = {};
+  for (const k of m[1].toLowerCase().split('.')) { const x = KIT[k]; if (!x) return null; got[x.id] = x.amt; }
+  return got;
+}
+$('#useCode').addEventListener('click', () => {
+  const got = readCode($('#code').value);
+  if (!got) { $('#codeMsg').textContent = '체형 코드가 아니에요 (SGBODY1-로 시작).'; return; }
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, got); syncAll(); applyAll();
+  $('#codeMsg').textContent = `${Object.keys(got).length}개 적용했어요.`;
+});
+$('#copyCode').addEventListener('click', async () => {
+  const c = makeCode();
+  if (!c) { $('#codeMsg').textContent = '바꾼 슬라이더가 없어요.'; return; }
+  $('#code').value = c;
+  try { await navigator.clipboard.writeText(c); $('#codeMsg').textContent = '복사했어요.'; } catch { $('#codeMsg').textContent = '위 칸의 코드를 복사하세요.'; }
+});
+$('#reset').addEventListener('click', () => { for (const k of Object.keys(state)) delete state[k]; syncAll(); applyAll(); });
+
+// ---------- view controls ----------
+$('#who').addEventListener('change', e => {
+  const prevBody = model?.body; who = e.target.value;
+  if (MODELS[who].body !== prevBody) { worn.clear(); tab = 'sets'; }
+  loadCharacter();
+});
+$('#quality').addEventListener('change', e => { quality = e.target.value; loadCharacter(); });
+$('#stance').addEventListener('change', e => { stanceMode = e.target.value; applyAll(); });
+$('#solid').addEventListener('click', () => { solid = !solid; paint(); });
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+const cmp = $('#compare');
+const hold = on => { showOriginal = on; cmp.classList.toggle('held', on); applyAll(); };
+cmp.addEventListener('pointerdown', () => hold(true));
+['pointerup', 'pointerleave'].forEach(ev => cmp.addEventListener(ev, () => showOriginal && hold(false)));
+
+// ---------- share link (#w=mandy&b=SGBODY1-…&c=id.id&s=bind) ----------
+let hashReady = false;
+function saveHash() {
+  if (!hashReady || !model) return;
+  const q = new URLSearchParams({w: who});
+  const code = makeCode(); if (code) q.set('b', code);
+  const ids = [...worn.values()].map(w => w.id); if (ids.length) q.set('c', ids.join('.'));
+  if (stanceMode !== 'auto') q.set('s', stanceMode);
+  history.replaceState(null, '', '#' + q.toString());
+}
+$('#shareLink').addEventListener('click', async () => {
+  saveHash();
+  try { await navigator.clipboard.writeText(location.href); $('#codeMsg').textContent = '링크를 복사했어요.'; } catch { $('#codeMsg').textContent = '주소창의 주소를 복사하세요.'; }
+});
+$('#spin').addEventListener('click', () => { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 2.5; $('#spin').classList.toggle('on', controls.autoRotate); });
+$('#shot').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `체형미리보기-${who}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+});
+
+buildSliders();
+$('#quality').value = quality;
+{
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (MODELS[q.get('w')]) { who = q.get('w'); $('#who').value = who; }
+  if (q.get('s') === 'bind') { stanceMode = 'bind'; $('#stance').value = 'bind'; }
+  const got = q.get('b') && readCode(q.get('b'));
+  if (got) { Object.assign(state, got); syncAll(); }
+  const ids = (q.get('c') || '').split('.').filter(id => CLOTHES[MODELS[who].body].garments[id]);
+  if (ids.length) ids.forEach((id, i) => worn.set('h' + i, {id, objs: []}));
+  else if (MODELS[who].body === 'lucia') worn.set('under', {id: UNDERWEAR.lucia[0], objs: []});   // start in underwear
+}
+await loadCharacter();
+hashReady = true; saveHash();
+window.__preview = {state, applyAll, worn, get model() { return model; }};
+</script>
+</body>
+</html>
