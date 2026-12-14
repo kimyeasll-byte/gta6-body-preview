@@ -2,6 +2,8 @@
 
 Save Garage 체형 슬라이더를 3D로 미리 보는 웹페이지.
 
+**원작·제작자: [Save Garage](https://savegarage.dev) by NotHGM.** 이 저장소는 Save Garage의 3D 자료와 코드(GPL v3)를 가져와 만든 비공식 팬 도구입니다. 3D 자료는 Save Garage 서버에서 불러오며, 이 저장소에는 게임 자료가 없습니다.
+
 ## 내 PC에서 보기
 `열기.bat` 더블클릭 → 브라우저가 http://127.0.0.1:8775/ 로 열림. (file:// 로 직접 열면 3D 파일을 못 불러옴)
 
